@@ -1,15 +1,12 @@
 {
   "name": "budget-tracker",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Personal Budget Tracker",
+  "main": "backend/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node backend/server.js",
+    "start": "node backend/server.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
     "@supabase/supabase-js": "^2.99.2",
     "cors": "^2.8.6",
