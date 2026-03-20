@@ -1,3 +1,41 @@
+// At the top, import auth check
+import { checkAuth } from './auth.js';
+
+// Modify initializeApp to use authenticated user
+async function initializeApp() {
+    try {
+        // Get current user from localStorage
+        const user = JSON.parse(localStorage.getItem('budget_user'));
+        
+        if (!user) {
+            window.location.href = '/login.html';
+            return;
+        }
+        
+        // Update UI with user info
+        document.getElementById('userName').textContent = user.name || user.email;
+        document.getElementById('userEmail').textContent = user.email;
+        document.getElementById('userRole').textContent = `Role: ${user.role}`;
+        
+        // Load categories and transactions (now with user_id)
+        await Transactions.loadCategories();
+        await Transactions.load();
+        await Dashboard.updateSummary();
+        await Charts.update(Transactions.transactions, Transactions.categories);
+        
+        // Load admin features if user is admin
+        if (user.role === 'admin') {
+            const Admin = await import('./modules/admin.js');
+            Admin.default.init();
+        }
+        
+        console.log('✅ App initialized successfully');
+    } catch (error) {
+        console.error('❌ Failed to initialize app:', error);
+        showNotification('Failed to load data', 'error');
+    }
+}
+
 // Main application entry point
 document.addEventListener('DOMContentLoaded', async () => {
     console.log('🚀 Budget Tracker starting...');

@@ -38,3 +38,6 @@ out/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Add this line
+frontend/public/env.js

@@ -1,12 +1,21 @@
 const API = {
     baseURL: '/api/v1',
     
-    // Generic request method
+    // Get auth token from session
+    async getToken() {
+        const { data: { session } } = await supabase.auth.getSession();
+        return session?.access_token;
+    },
+    
+    // Generic request method with auth
     async request(endpoint, options = {}) {
         try {
+            const token = await this.getToken();
+            
             const response = await fetch(`${this.baseURL}${endpoint}`, {
                 headers: {
                     'Content-Type': 'application/json',
+                    'Authorization': token ? `Bearer ${token}` : '',
                     ...options.headers
                 },
                 ...options
