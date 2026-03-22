@@ -5,38 +5,46 @@ const Transactions = {
     // Load transactions
     async load() {
         try {
+            console.log('Loading transactions...');
             this.transactions = await API.getTransactions();
+            console.log('Loaded transactions:', this.transactions);
             this.render();
             return this.transactions;
         } catch (error) {
             console.error('Failed to load transactions:', error);
-            document.getElementById('transactionsList').innerHTML = 
-                '<tr><td colspan="5" class="loading">Failed to load transactions</td></tr>';
+            const tbody = document.getElementById('transactionsList');
+            if (tbody) {
+                tbody.innerHTML = '<tr><td colspan="5" class="loading">Error loading transactions. Please refresh.</td></tr>';
+            }
         }
     },
     
-   // In transactions.js, update the loadCategories function:
-async loadCategories() {
-    try {
-        console.log('Loading categories...'); // Add this
-        this.categories = await API.getCategories();
-        console.log('Categories loaded:', this.categories); // Add this
-        this.renderCategoryOptions();
-        return this.categories;
-    } catch (error) {
-        console.error('Failed to load categories:', error);
-        // Show error in the select dropdown
-        const select = document.getElementById('transactionCategory');
-        if (select) {
-            select.innerHTML = '<option value="">Error loading categories</option>';
+    // Load categories
+    async loadCategories() {
+        try {
+            console.log('Loading categories...');
+            this.categories = await API.getCategories();
+            console.log('Categories loaded:', this.categories);
+            this.renderCategoryOptions();
+            return this.categories;
+        } catch (error) {
+            console.error('Failed to load categories:', error);
+            const select = document.getElementById('transactionCategory');
+            if (select) {
+                select.innerHTML = '<option value="">Error loading categories</option>';
+            }
         }
-    }
-},
+    },
     
     // Render category options in select
     renderCategoryOptions() {
         const select = document.getElementById('transactionCategory');
         if (!select) return;
+        
+        if (!this.categories || this.categories.length === 0) {
+            select.innerHTML = '<option value="">No categories available</option>';
+            return;
+        }
         
         select.innerHTML = '<option value="">Select category</option>' +
             this.categories.map(cat => 
@@ -49,8 +57,8 @@ async loadCategories() {
         const tbody = document.getElementById('transactionsList');
         if (!tbody) return;
         
-        if (this.transactions.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="loading">No transactions yet</td></tr>';
+        if (!this.transactions || this.transactions.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="loading">No transactions yet. Click "Add Transaction" to get started!</td></tr>';
             return;
         }
         
@@ -87,13 +95,16 @@ async loadCategories() {
     // Add new transaction
     async add(transactionData) {
         try {
-            await API.createTransaction(transactionData);
+            console.log('Adding transaction:', transactionData);
+            const result = await API.createTransaction(transactionData);
+            console.log('Transaction added:', result);
             await this.load();
             await Dashboard.updateSummary();
             await Charts.update(this.transactions, this.categories);
             return true;
         } catch (error) {
             console.error('Failed to add transaction:', error);
+            alert('Failed to add transaction: ' + error.message);
             return false;
         }
     },
@@ -107,13 +118,14 @@ async loadCategories() {
             await this.load();
             await Dashboard.updateSummary();
             await Charts.update(this.transactions, this.categories);
+            alert('Transaction deleted successfully!');
         } catch (error) {
             console.error('Failed to delete transaction:', error);
-            alert('Failed to delete transaction');
+            alert('Failed to delete transaction: ' + error.message);
         }
     },
     
-    // Edit transaction (to be implemented)
+    // Edit transaction
     edit(id) {
         console.log('Edit transaction:', id);
         alert('Edit feature coming soon!');

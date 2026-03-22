@@ -1,44 +1,23 @@
-// At the top, import auth check
-import { checkAuth } from './auth.js';
-
-// Modify initializeApp to use authenticated user
-async function initializeApp() {
-    try {
-        // Get current user from localStorage
-        const user = JSON.parse(localStorage.getItem('budget_user'));
-        
-        if (!user) {
-            window.location.href = '/login.html';
-            return;
-        }
-        
-        // Update UI with user info
-        document.getElementById('userName').textContent = user.name || user.email;
-        document.getElementById('userEmail').textContent = user.email;
-        document.getElementById('userRole').textContent = `Role: ${user.role}`;
-        
-        // Load categories and transactions (now with user_id)
-        await Transactions.loadCategories();
-        await Transactions.load();
-        await Dashboard.updateSummary();
-        await Charts.update(Transactions.transactions, Transactions.categories);
-        
-        // Load admin features if user is admin
-        if (user.role === 'admin') {
-            const Admin = await import('./modules/admin.js');
-            Admin.default.init();
-        }
-        
-        console.log('✅ App initialized successfully');
-    } catch (error) {
-        console.error('❌ Failed to initialize app:', error);
-        showNotification('Failed to load data', 'error');
-    }
-}
-
 // Main application entry point
 document.addEventListener('DOMContentLoaded', async () => {
     console.log('🚀 Budget Tracker starting...');
+    
+    // Get current user from localStorage
+    const user = JSON.parse(localStorage.getItem('budget_user'));
+    
+    if (!user) {
+        window.location.href = '/index.html';
+        return;
+    }
+    
+    // Update UI with user info
+    const userNameSpan = document.getElementById('userName');
+    const userEmailSpan = document.getElementById('userEmail');
+    const userRoleSpan = document.getElementById('userRole');
+    
+    if (userNameSpan) userNameSpan.textContent = user.name || user.email;
+    if (userEmailSpan) userEmailSpan.textContent = user.email;
+    if (userRoleSpan) userRoleSpan.textContent = `Role: ${user.role || 'user'}`;
     
     // Initialize app
     await initializeApp();
@@ -90,7 +69,7 @@ function setupEventListeners() {
     // Close modal
     const closeModal = () => {
         modal.classList.remove('show');
-        form.reset();
+        if (form) form.reset();
         setDefaultDate();
     };
     
@@ -109,13 +88,28 @@ function setupEventListeners() {
         form.addEventListener('submit', handleTransactionSubmit);
     }
     
-    // Transaction type change (for future enhancements)
+    // Transaction type change (for category filtering)
     const typeSelect = document.getElementById('transactionType');
     if (typeSelect) {
         typeSelect.addEventListener('change', (e) => {
-            console.log('Type changed:', e.target.value);
+            filterCategoriesByType(e.target.value);
         });
     }
+}
+
+// Filter categories based on transaction type
+function filterCategoriesByType(type) {
+    const select = document.getElementById('transactionCategory');
+    if (!select || !Transactions.categories) return;
+    
+    const filteredCategories = Transactions.categories.filter(
+        cat => cat.type === type
+    );
+    
+    select.innerHTML = '<option value="">Select category</option>' +
+        filteredCategories.map(cat => 
+            `<option value="${cat.id}">${cat.name}</option>`
+        ).join('');
 }
 
 // Handle transaction form submission
@@ -137,6 +131,14 @@ async function handleTransactionSubmit(e) {
         transaction_date: document.getElementById('transactionDate').value,
         type: document.getElementById('transactionType').value
     };
+    
+    // Validate
+    if (!transaction.category_id) {
+        showNotification('Please select a category', 'error');
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+        return;
+    }
     
     const success = await Transactions.add(transaction);
     
@@ -190,21 +192,34 @@ function showNotification(message, type = 'info') {
         animation: slideIn 0.3s ease;
     `;
     
-    // Add animation keyframes
-    const style = document.createElement('style');
-    style.textContent = `
-        @keyframes slideIn {
-            from {
-                transform: translateX(100%);
-                opacity: 0;
+    // Add animation keyframes if not exists
+    if (!document.querySelector('#notification-styles')) {
+        const style = document.createElement('style');
+        style.id = 'notification-styles';
+        style.textContent = `
+            @keyframes slideIn {
+                from {
+                    transform: translateX(100%);
+                    opacity: 0;
+                }
+                to {
+                    transform: translateX(0);
+                    opacity: 1;
+                }
             }
-            to {
-                transform: translateX(0);
-                opacity: 1;
+            @keyframes slideOut {
+                from {
+                    transform: translateX(0);
+                    opacity: 1;
+                }
+                to {
+                    transform: translateX(100%);
+                    opacity: 0;
+                }
             }
-        }
-    `;
-    document.head.appendChild(style);
+        `;
+        document.head.appendChild(style);
+    }
     
     // Add to body
     document.body.appendChild(notification);
