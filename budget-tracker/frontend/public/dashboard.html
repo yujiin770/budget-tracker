@@ -160,53 +160,108 @@
         </main>
     </div>
 
-    <!-- Add Transaction Modal -->
-    <div id="transactionModal" class="modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>Add New Transaction</h2>
-                <button class="close-btn">&times;</button>
+<!-- Add Transaction Modal -->
+<div id="transactionModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>
+                <i class="fas fa-plus-circle"></i>
+                Add New Transaction
+            </h2>
+            <button class="close-btn">&times;</button>
+        </div>
+        
+        <form id="transactionForm">
+            <!-- Balance Display (shows current balance) -->
+            <div class="balance-info" id="balanceInfo" style="background: #f8fafc; padding: 15px; border-radius: 10px; margin-bottom: 20px; display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <i class="fas fa-wallet" style="color: #4361ee;"></i>
+                        <span style="font-weight: 600; margin-left: 8px;">Current Balance</span>
+                    </div>
+                    <span id="modalCurrentBalance" style="font-size: 1.3rem; font-weight: 700; color: #4361ee;">₱0.00</span>
+                </div>
             </div>
             
-            <form id="transactionForm">
-                <div class="form-group">
-                    <label for="transactionType">Transaction Type</label>
-                    <select id="transactionType" required>
-                        <option value="income">Income</option>
-                        <option value="expense">Expense</option>
-                    </select>
+            <!-- Transaction Type Selection -->
+            <div class="form-group">
+                <label for="transactionType">
+                    <i class="fas fa-exchange-alt"></i>
+                    Transaction Type
+                </label>
+                <div class="type-selector" style="display: flex; gap: 10px;">
+                    <button type="button" id="typeIncomeBtn" class="type-btn active" data-type="income" style="flex: 1; padding: 10px; border: 2px solid #06d6a0; background: #06d6a0; color: white; border-radius: 8px; cursor: pointer; font-weight: 600;">
+                        <i class="fas fa-arrow-down"></i> Income
+                    </button>
+                    <button type="button" id="typeExpenseBtn" class="type-btn" data-type="expense" style="flex: 1; padding: 10px; border: 2px solid #e2e8f0; background: white; color: #64748b; border-radius: 8px; cursor: pointer; font-weight: 600;">
+                        <i class="fas fa-arrow-up"></i> Expense
+                    </button>
                 </div>
-                
-                <div class="form-group">
-                    <label for="transactionCategory">Category</label>
-                    <select id="transactionCategory" required>
-                        <option value="">Select category</option>
-                    </select>
+                <input type="hidden" id="transactionType" value="income">
+            </div>
+            
+            <!-- Category Selection -->
+            <div class="form-group">
+                <label for="transactionCategory">
+                    <i class="fas fa-tags"></i>
+                    Category
+                </label>
+                <select id="transactionCategory" required>
+                    <option value="">Select category</option>
+                </select>
+            </div>
+            
+            <!-- Amount Input -->
+            <div class="form-group">
+                <label for="transactionAmount">
+                    <i class="fas fa-dollar-sign"></i>
+                    Amount (₱)
+                </label>
+                <input type="number" id="transactionAmount" step="0.01" min="0" placeholder="0.00" required>
+                <small class="hint" id="amountHint"></small>
+            </div>
+            
+            <!-- Description Input -->
+            <div class="form-group">
+                <label for="transactionDescription">
+                    <i class="fas fa-pencil-alt"></i>
+                    Description
+                </label>
+                <input type="text" id="transactionDescription" placeholder="e.g., Groceries, Salary, Shopping...">
+            </div>
+            
+            <!-- Date Input -->
+            <div class="form-group">
+                <label for="transactionDate">
+                    <i class="fas fa-calendar-alt"></i>
+                    Date
+                </label>
+                <input type="date" id="transactionDate" required>
+            </div>
+            
+            <!-- Balance Warning Message -->
+            <div id="balanceWarning" style="display: none; padding: 12px; margin-top: 15px; background: #fee2e2; border-radius: 8px; border-left: 4px solid #ef476f;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i class="fas fa-exclamation-triangle" style="color: #ef476f; font-size: 1.2rem;"></i>
+                    <div>
+                        <strong style="color: #ef476f;">Insufficient Balance!</strong>
+                        <div id="balanceWarningText" style="color: #64748b; font-size: 0.9rem; margin-top: 4px;"></div>
+                    </div>
                 </div>
-                
-                <div class="form-group">
-                    <label for="transactionAmount">Amount (₱)</label>
-                    <input type="number" id="transactionAmount" step="0.01" min="0" required>
-                </div>
-                
-                <div class="form-group">
-                    <label for="transactionDescription">Description</label>
-                    <input type="text" id="transactionDescription" placeholder="e.g., Groceries, Salary..." required>
-                </div>
-                
-                <div class="form-group">
-                    <label for="transactionDate">Date</label>
-                    <input type="date" id="transactionDate" required>
-                </div>
-                
-                <div class="form-actions">
-                    <button type="button" class="btn btn-secondary" id="cancelBtn">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save Transaction</button>
-                </div>
-            </form>
-        </div>
+            </div>
+            
+            <!-- Form Actions -->
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" id="cancelBtn">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button type="submit" class="btn btn-primary" id="saveTransactionBtn">
+                    <i class="fas fa-save"></i> Save Transaction
+                </button>
+            </div>
+        </form>
     </div>
-
+</div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="/env.js"></script>
@@ -218,36 +273,26 @@
 <script src="/src/js/modules/dashboard.js"></script>
 <script src="/src/js/main.js"></script>
 
-<!-- Add this script to protect dashboard -->
+<!-- Single dashboard protection script -->
 <script>
+    // Check authentication on page load
     (function() {
-        // Check if user is logged in
-        const user = localStorage.getItem('budget_user');
-        
-        if (!user) {
-            window.location.href = '/index.html';
-            return;
-        }
-        
-        // Parse user data
-        try {
-            const userData = JSON.parse(user);
-            console.log('Logged in as:', userData.email);
+        // Small delay to ensure everything is loaded
+        setTimeout(async () => {
+            const supabaseClient = window.supabase?.createClient(
+                window.ENV?.SUPABASE_URL,
+                window.ENV?.SUPABASE_ANON_KEY
+            );
             
-            // Display user info in sidebar
-            const userNameSpan = document.getElementById('userName');
-            const userEmailSpan = document.getElementById('userEmail');
-            if (userNameSpan) userNameSpan.textContent = userData.name || userData.email.split('@')[0];
-            if (userEmailSpan) userEmailSpan.textContent = userData.email;
-        } catch (e) {
-            console.error('Error parsing user data:', e);
-        }
+            if (supabaseClient) {
+                const { data: { session } } = await supabaseClient.auth.getSession();
+                if (!session) {
+                    console.log('No session, redirecting to login');
+                    window.location.href = '/index.html';
+                }
+            }
+        }, 100);
     })();
-    
-    window.logout = function() {
-        localStorage.removeItem('budget_user');
-        window.location.href = '/index.html';
-    };
 </script>
 </body>
 </html>

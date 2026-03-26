@@ -355,9 +355,78 @@ body {
     background: white;
     border-radius: 16px;
     width: 90%;
-    max-width: 500px;
+    max-width: 550px;
     max-height: 90vh;
     overflow-y: auto;
+}
+
+.type-selector button {
+    transition: all 0.3s ease;
+}
+
+.type-selector button:hover {
+    transform: translateY(-2px);
+}
+
+.type-selector button.active {
+    box-shadow: 0 4px 12px rgba(6, 214, 160, 0.3);
+}
+
+.type-btn.income-active {
+    background: #06d6a0 !important;
+    border-color: #06d6a0 !important;
+    color: white !important;
+}
+
+.type-btn.expense-active {
+    background: #ef476f !important;
+    border-color: #ef476f !important;
+    color: white !important;
+}
+
+#balanceWarning {
+    animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.balance-info {
+    animation: fadeIn 0.5s ease;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.form-group .hint {
+    font-size: 0.8rem;
+    color: #64748b;
+    margin-top: 5px;
+    display: block;
+}
+
+#transactionAmount.error {
+    border-color: #ef476f;
+    background: #fee2e2;
+}
+
+#transactionAmount.success {
+    border-color: #06d6a0;
+    background: #e6f7f0;
 }
 
 .modal-header {

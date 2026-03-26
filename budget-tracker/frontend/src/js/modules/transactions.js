@@ -14,7 +14,7 @@ const Transactions = {
             console.error('Failed to load transactions:', error);
             const tbody = document.getElementById('transactionsList');
             if (tbody) {
-                tbody.innerHTML = '<tr><td colspan="5" class="loading">Error loading transactions. Please refresh.</td></tr>';
+                tbody.innerHTML = '的人<td colspan="5" class="loading">Error loading transactions. Please refresh.</td></tr>';
             }
         }
     },
@@ -92,20 +92,69 @@ const Transactions = {
         }).join('');
     },
     
-    // Add new transaction
+    // Add new transaction with balance validation
     async add(transactionData) {
         try {
             console.log('Adding transaction:', transactionData);
+            
+            // Show loading state in button
+            const submitBtn = document.querySelector('#transactionForm button[type="submit"]');
+            const originalText = submitBtn?.innerHTML;
+            if (submitBtn) {
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Validating...';
+                submitBtn.disabled = true;
+            }
+            
             const result = await API.createTransaction(transactionData);
             console.log('Transaction added:', result);
+            
+            // Show success message with new balance
+            if (result.newBalance !== undefined) {
+                showNotification(
+                    `Transaction added! New balance: ₱${result.newBalance.toFixed(2)}`, 
+                    'success'
+                );
+            } else {
+                showNotification('Transaction added successfully!', 'success');
+            }
+            
             await this.load();
             await Dashboard.updateSummary();
             await Charts.update(this.transactions, this.categories);
             return true;
         } catch (error) {
             console.error('Failed to add transaction:', error);
-            alert('Failed to add transaction: ' + error.message);
+            
+            // Handle insufficient balance error
+            if (error.message.includes('Insufficient balance') || error.error === 'Insufficient balance') {
+                const errorData = error.details || error;
+                const currentBalance = errorData.currentBalance || 0;
+                const shortfall = errorData.shortfall || (transactionData.amount - currentBalance);
+                
+                showNotification(
+                    `❌ Cannot add expense! Insufficient balance.\n\nCurrent Balance: ₱${currentBalance.toFixed(2)}\nRequired: ₱${transactionData.amount.toFixed(2)}\nShortfall: ₱${shortfall}`,
+                    'error'
+                );
+                
+                // Highlight the balance card
+                const balanceCard = document.querySelector('.summary-card.balance');
+                if (balanceCard) {
+                    balanceCard.style.animation = 'shake 0.5s';
+                    setTimeout(() => {
+                        balanceCard.style.animation = '';
+                    }, 500);
+                }
+            } else {
+                showNotification('Failed to add transaction: ' + error.message, 'error');
+            }
             return false;
+        } finally {
+            // Reset button state
+            const submitBtn = document.querySelector('#transactionForm button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.innerHTML = '<span>Save Transaction</span>';
+                submitBtn.disabled = false;
+            }
         }
     },
     
@@ -114,14 +163,19 @@ const Transactions = {
         if (!confirm('Are you sure you want to delete this transaction?')) return;
         
         try {
-            await API.deleteTransaction(id);
+            const result = await API.deleteTransaction(id);
             await this.load();
             await Dashboard.updateSummary();
             await Charts.update(this.transactions, this.categories);
-            alert('Transaction deleted successfully!');
+            
+            if (result.newBalance !== undefined) {
+                showNotification(`Transaction deleted! New balance: ₱${result.newBalance.toFixed(2)}`, 'success');
+            } else {
+                showNotification('Transaction deleted successfully!', 'success');
+            }
         } catch (error) {
             console.error('Failed to delete transaction:', error);
-            alert('Failed to delete transaction: ' + error.message);
+            showNotification('Failed to delete transaction: ' + error.message, 'error');
         }
     },
     
@@ -131,3 +185,14 @@ const Transactions = {
         alert('Edit feature coming soon!');
     }
 };
+
+// Add shake animation for balance card
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-5px); }
+        75% { transform: translateX(5px); }
+    }
+`;
+document.head.appendChild(style);
