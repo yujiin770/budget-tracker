@@ -1,115 +1,55 @@
+// ============================================================================
+// SIMPLIFIED API CLIENT - Handles all backend communication
+// ============================================================================
 const API = {
     baseURL: '/api/v1',
-    supabaseClient: null,
     
-    // Initialize Supabase client with persistence
-    init() {
-        if (!this.supabaseClient && window.ENV && window.supabase) {
-            console.log('Initializing Supabase client...');
-            this.supabaseClient = window.supabase.createClient(
-                window.ENV.SUPABASE_URL,
-                window.ENV.SUPABASE_ANON_KEY,
-                {
-                    auth: {
-                        persistSession: true,
-                        autoRefreshToken: true,
-                        detectSessionInUrl: true
-                    }
-                }
-            );
-        }
-        return this.supabaseClient;
-    },
-    
-    // Get auth token from Supabase session
-    async getToken() {
-        const client = this.init();
-        if (!client) {
-            console.error('Supabase client not initialized');
-            return null;
-        }
-        
-        try {
-            // Force refresh session if needed
-            const { data: { session }, error } = await client.auth.getSession();
-            
-            if (error) {
-                console.error('Error getting session:', error);
-                return null;
-            }
-            
-            if (!session) {
-                console.log('No active session found');
-                // Check localStorage for user data as fallback
-                const localUser = localStorage.getItem('budget_user');
-                if (!localUser) {
-                    return null;
-                }
-                console.log('Found user in localStorage but no session');
-                return null;
-            }
-            
-            console.log('✅ Got access token for user:', session.user.email);
-            return session.access_token;
-        } catch (error) {
-            console.error('Error getting token:', error);
-            return null;
-        }
-    },
-    
-    // Generic request method with auth
+    // Make an authenticated request
     async request(endpoint, options = {}) {
         try {
-            const token = await this.getToken();
+            // Get valid access token from auth manager
+            const token = await AuthManager.getAccessToken();
             
             if (!token) {
-                console.error('❌ No authentication token available');
-                // Check if we have user data but no token
-                const localUser = localStorage.getItem('budget_user');
-                if (localUser) {
-                    console.log('User data exists but no session token - redirecting to login');
-                }
-                window.location.href = '/index.html';
-                throw new Error('User not authenticated');
+                console.error('❌ No valid token available');
+                AuthManager.redirectToLogin();
+                throw new Error('Not authenticated');
             }
             
-            console.log(`Making ${options.method || 'GET'} request to ${endpoint}`);
+            const method = options.method || 'GET';
+            console.log(`📤 ${method} ${endpoint}`);
             
+            // Make the request
             const response = await fetch(`${this.baseURL}${endpoint}`, {
+                method,
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`,
                     ...options.headers
                 },
-                ...options
+                body: options.body ? JSON.stringify(options.body) : undefined
             });
             
+            // Handle errors
             if (!response.ok) {
-                const data = await response.json().catch(() => ({}));
+                const errorData = await response.json().catch(() => ({}));
                 
                 if (response.status === 401) {
-                    console.log('Token expired or invalid');
-                    // Try to refresh the session
-                    const client = this.init();
-                    const { data: { session }, error } = await client.auth.refreshSession();
-                    
-                    if (error || !session) {
-                        console.log('Session refresh failed, redirecting to login');
-                        localStorage.removeItem('budget_user');
-                        window.location.href = '/index.html';
-                        throw new Error('Session expired. Please login again.');
-                    }
-                    
-                    // Retry the request with new token
-                    return this.request(endpoint, options);
+                    console.error('❌ Unauthorized - redirecting to login');
+                    AuthManager.redirectToLogin();
+                    throw new Error('Session expired');
                 }
                 
-                throw new Error(data.error || data.message || `HTTP error! status: ${response.status}`);
+                const errorMsg = errorData.error || `HTTP ${response.status}`;
+                console.error(`❌ API Error: ${errorMsg}`);
+                throw new Error(errorMsg);
             }
             
-            return await response.json();
+            const data = await response.json();
+            console.log(`✅ Success: ${method} ${endpoint}`);
+            return data;
         } catch (error) {
-            console.error('API Request Failed:', error);
+            console.error(`❌ Request failed: ${error.message}`);
             throw error;
         }
     },
@@ -122,14 +62,14 @@ const API = {
     async createTransaction(transaction) {
         return this.request('/transactions', {
             method: 'POST',
-            body: JSON.stringify(transaction)
+            body: transaction
         });
     },
     
     async updateTransaction(id, transaction) {
         return this.request(`/transactions/${id}`, {
             method: 'PUT',
-            body: JSON.stringify(transaction)
+            body: transaction
         });
     },
     
@@ -144,9 +84,6 @@ const API = {
         return this.request('/categories');
     }
 };
-
-// Initialize API on load
-API.init();
 
 // Make API globally available
 window.API = API;

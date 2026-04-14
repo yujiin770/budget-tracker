@@ -1,34 +1,25 @@
-// Main application entry point
+// ============================================================================
+// DASHBOARD INITIALIZATION
+// ============================================================================
+
 document.addEventListener('DOMContentLoaded', async () => {
-    console.log('🚀 Budget Tracker starting...');
+    console.log('🚀 Dashboard initializing...');
     
-    // Get current user from localStorage
-    const user = JSON.parse(localStorage.getItem('budget_user'));
+    // Verify user is logged in (already done by auth manager, but double-check)
+    const sessionData = AuthManager.getSessionData();
     
-    if (!user) {
+    if (!sessionData) {
+        console.log('No session, redirecting to login');
         window.location.href = '/index.html';
         return;
     }
     
-    // Update UI with user info
-    const userNameSpan = document.getElementById('userName');
-    const userEmailSpan = document.getElementById('userEmail');
-    const userRoleSpan = document.getElementById('userRole');
+    console.log('✅ User logged in as:', sessionData.email);
     
-    if (userNameSpan) userNameSpan.textContent = user.name || user.email;
-    if (userEmailSpan) userEmailSpan.textContent = user.email;
-    if (userRoleSpan) userRoleSpan.textContent = `Role: ${user.role || 'user'}`;
-    
-    // Initialize app
-    await initializeApp();
-    
-    // Setup event listeners
-    setupEventListeners();
-});
-
-// Initialize application
-async function initializeApp() {
+    // Load dashboard data
     try {
+        console.log('📊 Loading dashboard data...');
+        
         // Load categories first
         await Transactions.loadCategories();
         
@@ -39,19 +30,24 @@ async function initializeApp() {
         await Dashboard.updateSummary();
         
         // Update charts
-        await Charts.update(Transactions.transactions, Transactions.categories);
+        if (Transactions.transactions && Transactions.categories) {
+            await Charts.update(Transactions.transactions, Transactions.categories);
+        }
         
-        // Set default date in modal
+        // Set default date
         setDefaultDate();
         
-        console.log('✅ App initialized successfully');
+        console.log('✅ Dashboard ready!');
     } catch (error) {
-        console.error('❌ Failed to initialize app:', error);
+        console.error('❌ Failed to load dashboard:', error);
         showNotification('Failed to load data', 'error');
     }
-}
+    
+    // Setup event listeners
+    setupEventListeners();
+});
 
-// Setup event listeners
+// Setup event listeners for dashboard interactions
 function setupEventListeners() {
     // Add transaction button
     const addBtn = document.getElementById('addTransactionBtn');
@@ -62,13 +58,13 @@ function setupEventListeners() {
     
     if (addBtn) {
         addBtn.addEventListener('click', () => {
-            modal.classList.add('show');
+            modal?.classList.add('show');
         });
     }
     
     // Close modal
     const closeModal = () => {
-        modal.classList.remove('show');
+        modal?.classList.remove('show');
         if (form) form.reset();
         setDefaultDate();
     };
@@ -76,11 +72,9 @@ function setupEventListeners() {
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
     if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
     
-    // Close modal when clicking outside
+    // Close on outside click
     window.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            closeModal();
-        }
+        if (e.target === modal) closeModal();
     });
     
     // Form submit
@@ -88,7 +82,7 @@ function setupEventListeners() {
         form.addEventListener('submit', handleTransactionSubmit);
     }
     
-    // Transaction type change (for category filtering)
+    // Transaction type change
     const typeSelect = document.getElementById('transactionType');
     if (typeSelect) {
         typeSelect.addEventListener('change', (e) => {
@@ -97,7 +91,106 @@ function setupEventListeners() {
     }
 }
 
-// Filter categories based on transaction type
+// Filter categories by transaction type
+function filterCategoriesByType(type) {
+    const select = document.getElementById('transactionCategory');
+    if (!select || !Transactions.categories) return;
+    
+    const filteredCategories = Transactions.categories.filter(
+        cat => cat.type === type
+    );
+    
+    select.innerHTML = '<option value="">Select category</option>' +
+        filteredCategories.map(cat => 
+            `<option value="${cat.id}">${cat.name}</option>`
+        ).join('');
+}
+
+// Handle transaction form submission
+async function handleTransactionSubmit(e) {
+    e.preventDefault();
+    
+    const form = e.target;
+    const submitBtn = document.getElementById('saveTransactionBtn');
+    const amountInput = document.getElementById('transactionAmount');
+    const amount = parseFloat(amountInput.value);
+    const type = document.getElementById('transactionType').value;
+    
+    // Validate amount
+    if (!amount || amount <= 0) {
+        showNotification('Please enter a valid amount', 'error');
+        amountInput.focus();
+        return;
+    }
+    
+    // For expenses, validate balance
+    if (type === 'expense') {
+        const transactions = await API.getTransactions();
+        let balance = 0;
+        transactions.forEach(t => {
+            balance += t.type === 'income' ? parseFloat(t.amount) : -parseFloat(t.amount);
+        });
+        
+        if (amount > balance) {
+            showNotification(
+                `Insufficient balance! Current: ₱${balance.toFixed(2)}`,
+                'error'
+            );
+            return;
+        }
+    }
+    
+    // Submit transaction
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    }
+    
+    try {
+        const transaction = {
+            amount,
+            type,
+            category_id: document.getElementById('transactionCategory').value,
+            description: document.getElementById('transactionDescription').value,
+            transaction_date: document.getElementById('transactionDate').value
+        };
+        
+        await API.createTransaction(transaction);
+        
+        showNotification('Transaction saved!', 'success');
+        form.reset();
+        setDefaultDate();
+        
+        // Reload transactions
+        await Transactions.load();
+        await Dashboard.updateSummary();
+        await Charts.update(Transactions.transactions, Transactions.categories);
+        
+        document.getElementById('transactionModal')?.classList.remove('show');
+    } catch (error) {
+        showNotification('Failed to save transaction: ' + error.message, 'error');
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = 'Save Transaction';
+        }
+    }
+}
+
+// Set default date to today
+function setDefaultDate() {
+    const dateInput = document.getElementById('transactionDate');
+    if (dateInput) {
+        const today = new Date().toISOString().split('T')[0];
+        dateInput.value = today;
+    }
+}
+
+// Show notification
+function showNotification(message, type = 'info') {
+    console.log(`📢 ${type.toUpperCase()}: ${message}`);
+    // You can implement a toast notification here
+}
 function filterCategoriesByType(type) {
     const select = document.getElementById('transactionCategory');
     if (!select || !Transactions.categories) return;

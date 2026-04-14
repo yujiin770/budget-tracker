@@ -176,14 +176,28 @@
                 if (error) throw error;
                 
                 console.log('✅ Login successful:', data.user.email);
+                console.log('Session access token:', data.session?.access_token?.substring(0, 20) + '...');
                 
-                // Store user info in localStorage
+                // Get the fresh session to ensure token is valid
+                const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+                
+                if (sessionError) {
+                    console.error('Error getting session:', sessionError);
+                    throw sessionError;
+                }
+                
+                if (!sessionData.session) {
+                    throw new Error('No session returned after login');
+                }
+                
+                // Store user info in localStorage with token
                 const userData = {
                     id: data.user.id,
                     email: data.user.email,
                     name: data.user.user_metadata?.full_name || email.split('@')[0],
                     loginTime: new Date().toISOString(),
-                    expiresAt: data.session?.expires_at
+                    expiresAt: sessionData.session.expires_at,
+                    accessToken: sessionData.session.access_token
                 };
                 localStorage.setItem('budget_user', JSON.stringify(userData));
                 
@@ -437,18 +451,44 @@
         }
         
         try {
+            // Wait a bit for Supabase to restore session from localStorage
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
             // Check if we have a session
             const { data: { session }, error } = await supabase.auth.getSession();
             
             if (error) {
                 console.error('Session error:', error);
-                window.location.href = '/index.html';
-                return;
+                // Fall back to checking localStorage
+                const localUser = localStorage.getItem('budget_user');
+                if (!localUser) {
+                    window.location.href = '/index.html';
+                    return;
+                }
+                console.log('Using localStorage fallback for user data');
             }
             
             if (!session) {
-                console.log('No active session found');
-                window.location.href = '/index.html';
+                console.log('No active Supabase session found');
+                // Fall back to checking localStorage - user data should still be valid
+                const localUser = localStorage.getItem('budget_user');
+                if (!localUser) {
+                    window.location.href = '/index.html';
+                    return;
+                }
+                console.log('Using localStorage fallback for user data');
+                const userData = JSON.parse(localUser);
+                
+                // Display user info in sidebar
+                const userNameSpan = document.getElementById('userName');
+                const userEmailSpan = document.getElementById('userEmail');
+                const userRoleSpan = document.getElementById('userRole');
+                
+                if (userNameSpan) userNameSpan.textContent = userData.name;
+                if (userEmailSpan) userEmailSpan.textContent = userData.email;
+                if (userRoleSpan) userRoleSpan.textContent = `Role: ${userData.role || 'user'}`;
+                
+                console.log('Dashboard ready with fallback auth');
                 return;
             }
             
@@ -478,7 +518,13 @@
             
         } catch (error) {
             console.error('Auth check error:', error);
-            window.location.href = '/index.html';
+            // Fall back to localStorage
+            const localUser = localStorage.getItem('budget_user');
+            if (!localUser) {
+                window.location.href = '/index.html';
+                return;
+            }
+            console.log('Error checking session, using localStorage fallback');
         }
     }
     
@@ -530,6 +576,10 @@
         // Redirect to login
         window.location.href = '/index.html';
     };
+    
+    // Signal that auth initialization is complete
+    window.authInitialized = true;
+    console.log('✅ Auth module fully initialized');
     
     // Export for use in other files (if needed)
     window.Auth = {
